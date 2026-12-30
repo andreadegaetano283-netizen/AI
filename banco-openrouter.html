@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Banco OpenRouter</title>
+<style>
+:root{color-scheme:light;--bg:#f7f6f3;--card:#fff;--soft:#eceae4;--ink:#262624;--mut:#6f6d66;--line:#dedbd2;--acc:#b4552f;--on:#fff;--code:#1f2328;--codeink:#e8e6e1}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#242422;--card:#30302d;--soft:#1b1b19;--ink:#ecebe6;--mut:#a5a299;--line:#45443f;--acc:#e08a63;--on:#20120b;--code:#161617;--codeink:#e8e6e1}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button,input,select,textarea{font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:10px;padding:7px 11px;min-width:0}
+button{cursor:pointer}button:hover{background:var(--soft)}
+option{background:var(--card);color:var(--ink)}
+.pri,.pri:hover{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:600}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.wrap{width:100%;max-width:760px;margin:0 auto;padding:0 14px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+header{padding-block:10px}
+header .row{flex-wrap:nowrap}
+.brand{font:600 18px Georgia,serif}
+details summary{cursor:pointer;color:var(--mut);list-style:none;border:1px solid var(--line);border-radius:10px;padding:7px 11px}
+.panel{display:flex;flex-direction:column;gap:8px;margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+#log{flex:1;overflow:auto;padding:12px 14px}
+.msg{max-width:732px;margin:0 auto 22px;white-space:pre-wrap;overflow-wrap:anywhere}
+.user{width:fit-content;max-width:min(85%,620px);margin-right:max(0px,calc((100% - 732px)/2));background:var(--soft);border-radius:18px;padding:10px 15px}
+.hello{text-align:center;margin-top:16vh;font:400 clamp(26px,7vw,36px)/1.25 Georgia,serif}
+.hello small{display:block;margin-top:10px;font:15px/1.5 system-ui,sans-serif;color:var(--mut)}
+.msg img{max-height:110px;max-width:100%;border-radius:10px;margin:6px 6px 0 0}
+#thumbs img{height:52px;border-radius:8px;vertical-align:middle}
+#thumbs:not(:empty){margin-bottom:8px}
+.file{margin:10px 0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--code);color:var(--codeink);white-space:normal}
+.file .row{padding:8px 8px 8px 14px;background:var(--card);color:var(--ink)}
+.file pre{margin:0;padding:14px;max-height:260px;overflow:auto;font:13px/1.5 ui-monospace,Menlo,monospace}
+.err{color:var(--acc);font-weight:600}
+.mut{color:var(--mut);font-size:13px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:12px;box-shadow:0 6px 24px #0000000f}
+.box:focus-within{border-color:var(--mut)}
+textarea{display:block;width:100%;border:0;padding:4px 6px;resize:none;max-height:180px;field-sizing:content;min-height:2.2em;outline:0}
+textarea:focus-visible{outline:0}
+.box .bar{flex-wrap:nowrap;margin-top:8px}
+#model{border:0;font-size:14px;color:var(--mut);text-overflow:ellipsis}
+#attach,#send{width:38px;height:38px;flex:none;padding:0;font-size:20px;line-height:1}
+footer{padding-bottom:8px}
+#info{text-align:center;margin-top:6px}
+dialog{width:100%;height:100%;max-width:100%;max-height:100%;margin:0;padding:env(safe-area-inset-top) 0 0;border:0;background:var(--card);color:var(--ink)}
+dialog[open]{display:flex;flex-direction:column}
+iframe{flex:1;border:0;background:#fff;width:100%}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="row"><span class="brand grow">Banco</span><button id="new">Nuova chat</button><button id="gear" aria-expanded="false">Impostazioni</button></div>
+  <div id="panel" class="panel" hidden>
+    <input id="key" type="password" placeholder="Chiave API OpenRouter (sk-or-…)" autocomplete="off">
+    <input id="filter" placeholder="Filtra l’elenco dei modelli">
+  </div>
+</header>
+<main id="log"><p class="msg hello">Cosa costruiamo oggi?<small>Scrivi una richiesta: il codice diventa un file da scaricare.</small></p></main>
+<footer class="wrap">
+  <div class="box">
+    <div id="thumbs" class="row"></div>
+    <textarea id="text" rows="1" placeholder="Scrivi la richiesta"></textarea>
+    <div class="row bar">
+      <button id="attach" aria-label="Allega immagini" title="Allega immagini">+</button>
+      <input id="files" type="file" accept="image/*" multiple hidden>
+      <select id="model" class="grow" aria-label="Modello"></select>
+      <button id="send" class="pri" aria-label="Invia">↑</button>
+    </div>
+  </div>
+  <div id="info" class="mut">Carico i modelli…</div>
+</footer>
+<dialog id="dlg">
+  <div class="row" style="padding:8px"><strong class="grow">Anteprima</strong><button id="close">Chiudi</button></div>
+  <iframe id="frame" sandbox="allow-scripts allow-forms allow-modals" title="Anteprima del file"></iframe>
+</dialog>
+<script>
+const $ = id => document.getElementById(id);
+const API = 'https://openrouter.ai/api/v1';
+const SYSTEM = 'Quando scrivi codice, metti ogni file completo in un blocco separato e indica il nome dopo il linguaggio, per esempio: ```html index.html';
+const EXT = {html:'html',css:'css',javascript:'js',js:'js',jsx:'jsx',typescript:'ts',ts:'ts',tsx:'tsx',python:'py',py:'py',json:'json',bash:'sh',sh:'sh',sql:'sql',svg:'svg',xml:'xml',markdown:'md',md:'md',java:'java',c:'c',cpp:'cpp',csharp:'cs',php:'php',go:'go',rust:'rs',swift:'swift',kotlin:'kt',yaml:'yml'};
+const store = {get(k){try{return localStorage.getItem(k)||''}catch{return ''}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+let models = [], history = [], images = [], ctrl = null;
+
+function el(tag, cls, text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+
+async function loadModels(){
+  try{
+    const r = await fetch(API+'/models');
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    models = (await r.json()).data.sort((a,b)=>a.name.localeCompare(b.name));
+    renderModels();
+  }catch(e){$('info').textContent='Modelli non caricati ('+e.message+'). Controlla la connessione e ricarica.'}
+}
+const vision = m => (m.architecture?.input_modalities||[]).includes('image');
+function renderModels(){
+  const q=$('filter').value.toLowerCase(), current=$('model').value||store.get('model');
+  const list=models.filter(m=>(m.name+' '+m.id).toLowerCase().includes(q));
+  $('model').replaceChildren(...list.map(m=>new Option(m.name+(vision(m)?' 🖼':''),m.id)));
+  if(list.some(m=>m.id===current)) $('model').value=current;
+  showInfo();
+}
+function showInfo(){
+  const m=models.find(x=>x.id===$('model').value);
+  if(!m){$('info').textContent='Nessun modello trovato.';return}
+  const price=v=>Number(v)>=0?'$'+(v*1e6).toFixed(2):'variabile';
+  $('info').textContent=(vision(m)?'Legge le immagini. ':'Solo testo. ')+'Per milione di token: input '+price(m.pricing.prompt)+', output '+price(m.pricing.completion);
+}
+
+function parse(text){
+  const out=[];let block=null,buf=[];
+  const flush=()=>{if(buf.length)out.push({text:buf.join('\n')});buf=[]};
+  for(const line of text.split('\n')){
+    if(!block){
+      const m=line.match(/^\s*(`{3,})\s*([\w+#-]*)\s*(.*)$/);
+      if(m){flush();block={fence:m[1].length,lang:m[2].toLowerCase(),name:m[3].trim()};continue}
+      buf.push(line);
+    }else{
+      const c=line.match(/^\s*(`{3,})\s*$/);
+      if(c&&c[1].length>=block.fence){out.push({...block,code:buf.join('\n')});buf=[];block=null;continue}
+      buf.push(line);
+    }
+  }
+  if(block) out.push({...block,code:buf.join('\n')}); else flush();
+  return out;
+}
+function fileName(p,n){
+  const clean=p.name.split(/[\\/]/).pop().replace(/[^\w.\- ]/g,'').trim();
+  return /\.\w+$/.test(clean)?clean:'file-'+n+'.'+(EXT[p.lang]||'txt');
+}
+function download(name,code){
+  const a=el('a');
+  a.href=URL.createObjectURL(new Blob([code],{type:'application/octet-stream'}));
+  a.download=name;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+}
+function render(box,text){
+  let n=0;
+  box.replaceChildren(...parse(text).map(p=>{
+    if(p.code==null) return el('div','',p.text);
+    const name=fileName(p,++n), card=el('div','file'), bar=el('div','row'), dl=el('button','pri','Scarica');
+    bar.append(el('strong','grow',name));
+    if(/\.(html?|svg)$/i.test(name)){
+      const pv=el('button','','Anteprima');
+      pv.onclick=()=>{$('frame').srcdoc=p.code;$('dlg').showModal()};
+      bar.append(pv);
+    }
+    dl.onclick=()=>download(name,p.code);
+    bar.append(dl);card.append(bar,el('pre','',p.code));
+    return card;
+  }));
+}
+
+function shrink(file){
+  return new Promise((ok,no)=>{
+    const img=new Image(), url=URL.createObjectURL(file);
+    img.onload=()=>{
+      const k=Math.min(1,1600/Math.max(img.width,img.height)), c=el('canvas');
+      c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+      URL.revokeObjectURL(url);ok(c.toDataURL('image/jpeg',.85));
+    };
+    img.onerror=()=>no(new Error('formato non supportato'));
+    img.src=url;
+  });
+}
+function renderThumbs(){
+  $('thumbs').replaceChildren(...images.map((src,i)=>{
+    const b=el('button');b.title='Rimuovi';
+    const img=el('img');img.src=src;img.alt='Allegato';
+    b.append(img,' ✕');b.onclick=()=>{images.splice(i,1);renderThumbs()};
+    return b;
+  }));
+}
+
+async function send(){
+  if(ctrl){ctrl.abort();return}
+  const key=$('key').value.trim(), model=$('model').value, text=$('text').value.trim();
+  if(!key||!model){panel(true);$('info').textContent='Servono la chiave API e un modello.';return}
+  if(!text&&!images.length) return;
+  const m=models.find(x=>x.id===model);
+  if(images.length&&!vision(m)){$('info').textContent='Questo modello non legge immagini: scegline uno con 🖼.';return}
+
+  const content=images.length?[{type:'text',text:text||'Guarda le immagini.'},...images.map(url=>({type:'image_url',image_url:{url}}))]:text;
+  const mine=el('div','msg user',text);
+  images.forEach(src=>{const i=el('img');i.src=src;i.alt='Allegato';mine.append(i)});
+  const reply=el('div','msg'), body=el('div','','Attendo la risposta…');
+  reply.append(body);$('log').querySelector('.hello')?.remove();$('log').append(mine,reply);$('log').scrollTop=$('log').scrollHeight;
+  const sentImages=images;
+  images=[];renderThumbs();$('text').value='';
+  const user={role:'user',content};
+  let answer='', failed='', cut=false, timer=null;
+  const paint=()=>{timer=null;const log=$('log'),low=log.scrollHeight-log.scrollTop-log.clientHeight<80;render(body,answer);if(low)log.scrollTop=log.scrollHeight};
+  ctrl=new AbortController();$('send').textContent='■';$('send').ariaLabel='Ferma';
+  try{
+    const r=await fetch(API+'/chat/completions',{method:'POST',signal:ctrl.signal,
+      headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','X-Title':'Banco OpenRouter'},
+      body:JSON.stringify({model,stream:true,messages:[{role:'system',content:SYSTEM},...history,user]})});
+    if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error?.message||'HTTP '+r.status)}
+    const reader=r.body.getReader(), dec=new TextDecoder();
+    let pending='';
+    for(;;){
+      const {done,value}=await reader.read();
+      if(done) break;
+      pending+=dec.decode(value,{stream:true});
+      const lines=pending.split('\n');pending=lines.pop();
+      for(const line of lines){
+        if(!line.startsWith('data:')) continue;
+        const data=line.slice(5).trim();
+        if(data==='[DONE]') continue;
+        const j=JSON.parse(data);
+        if(j.error) throw new Error(j.error.message);
+        answer+=j.choices?.[0]?.delta?.content||'';
+        if(j.choices?.[0]?.finish_reason==='length') cut=true;
+      }
+      if(answer&&!timer) timer=setTimeout(paint,150);
+    }
+  }catch(e){failed=e.name==='AbortError'?'Risposta interrotta.':'Errore: '+e.message}
+  clearTimeout(timer);
+  if(answer){paint();history.push(user,{role:'assistant',content:answer})}
+  else{body.textContent='';if(!$('text').value){$('text').value=text;images=sentImages;renderThumbs()}}
+  if(cut) failed='Risposta tagliata per lunghezza: il file può essere incompleto.';
+  if(!answer&&!failed) failed='Il modello non ha restituito testo. Riprova o cambia modello.';
+  if(failed) reply.append(el('div','err',failed));
+  ctrl=null;$('send').textContent='↑';$('send').ariaLabel='Invia';
+}
+
+const hello=document.querySelector('.hello').cloneNode(true);
+const panel=open=>{$('panel').hidden=!open;$('gear').ariaExpanded=open};
+$('gear').onclick=()=>panel($('panel').hidden);
+$('key').value=store.get('key');
+if(!$('key').value) panel(true);
+$('key').onchange=()=>store.set('key',$('key').value.trim());
+$('filter').oninput=renderModels;
+$('model').onchange=()=>{store.set('model',$('model').value);showInfo()};
+$('send').onclick=send;
+$('text').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!ctrl)send()};
+$('attach').onclick=()=>$('files').click();
+$('files').onchange=async e=>{
+  for(const f of e.target.files){try{images.push(await shrink(f))}catch(err){$('info').textContent=f.name+': '+err.message}}
+  e.target.value='';renderThumbs();
+};
+$('new').onclick=()=>{if(ctrl)return;history=[];$('log').replaceChildren(hello.cloneNode(true))};
+$('close').onclick=()=>$('dlg').close();
+$('dlg').onclose=()=>$('frame').srcdoc='';
+loadModels();
+</script>
+</body>
+</html>
